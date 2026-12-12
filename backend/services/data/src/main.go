@@ -15,6 +15,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"
 
+	analyticsv1 "StackStats/gen/go/proto/analytics/v1"
 	questionv1 "StackStats/gen/go/proto/question/v1"
 	"StackStats/pkg/logger"
 	"StackStats/services/data/internal/config"
@@ -56,6 +57,15 @@ func main() {
 	db := client.Database("stack")
 	repo := repository.NewQuestionRepo(db.Collection("questions"), logg)
 	questions := handler.NewQuestionHandler(repo)
+	statsRepo := repository.NewStats(db)
+	indexCtx, indexCancel := context.WithTimeout(context.Background(), 30*time.Second)
+	err = statsRepo.EnsureIndexes(indexCtx)
+	indexCancel()
+	if err != nil {
+		logg.Error("indexes failed", "err", err)
+		os.Exit(1)
+	}
+	analytics := handler.NewAnalyticsHandler(statsRepo)
 
 	lis, err := net.Listen("tcp", cfg.GRPCAddr)
 	if err != nil {
@@ -71,6 +81,7 @@ func main() {
 		),
 	)
 	questionv1.RegisterQuestionServiceServer(srv, questions)
+	analyticsv1.RegisterAnalyticsServiceServer(srv, analytics)
 	reflection.Register(srv)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
