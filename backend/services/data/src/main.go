@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc/reflection"
 
 	analyticsv1 "StackStats/gen/go/proto/analytics/v1"
+	ingestv1 "StackStats/gen/go/proto/ingest/v1"
 	questionv1 "StackStats/gen/go/proto/question/v1"
 	"StackStats/pkg/logger"
 	"StackStats/services/data/internal/config"
@@ -66,6 +67,7 @@ func main() {
 		os.Exit(1)
 	}
 	analytics := handler.NewAnalyticsHandler(statsRepo)
+	ingest := handler.NewIngestHandler(statsRepo)
 
 	lis, err := net.Listen("tcp", cfg.GRPCAddr)
 	if err != nil {
@@ -82,6 +84,7 @@ func main() {
 	)
 	questionv1.RegisterQuestionServiceServer(srv, questions)
 	analyticsv1.RegisterAnalyticsServiceServer(srv, analytics)
+	ingestv1.RegisterIngestServiceServer(srv, ingest)
 	reflection.Register(srv)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
