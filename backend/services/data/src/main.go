@@ -18,6 +18,7 @@ import (
 	analyticsv1 "StackStats/gen/go/proto/analytics/v1"
 	ingestv1 "StackStats/gen/go/proto/ingest/v1"
 	questionv1 "StackStats/gen/go/proto/question/v1"
+	semanticv1 "StackStats/gen/go/proto/semantic/v1"
 	"StackStats/pkg/logger"
 	"StackStats/services/data/internal/config"
 	"StackStats/services/data/internal/handler"
@@ -68,6 +69,7 @@ func main() {
 	}
 	analytics := handler.NewAnalyticsHandler(statsRepo)
 	ingest := handler.NewIngestHandler(statsRepo)
+	semantic := handler.NewSemanticHandler(statsRepo)
 
 	lis, err := net.Listen("tcp", cfg.GRPCAddr)
 	if err != nil {
@@ -85,6 +87,7 @@ func main() {
 	questionv1.RegisterQuestionServiceServer(srv, questions)
 	analyticsv1.RegisterAnalyticsServiceServer(srv, analytics)
 	ingestv1.RegisterIngestServiceServer(srv, ingest)
+	semanticv1.RegisterSemanticServiceServer(srv, semantic)
 	reflection.Register(srv)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
