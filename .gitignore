@@ -1,6 +1,5 @@
 .env
 .idea
+*.exe
 *.log
 *.logg
-.vscode
-*.exe
