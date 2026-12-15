@@ -14,6 +14,13 @@ type source interface {
 	TechnologyPopularity(context.Context) ([]analytics.TechnologyPoint, error)
 	ResolvedQuestions(context.Context) ([]analytics.ResolvedPoint, error)
 	TopicMix(context.Context) ([]analytics.TopicPoint, error)
+	Intent(context.Context) ([]analytics.CountPoint, error)
+	Tone(context.Context) ([]analytics.CountPoint, error)
+	ErrorResolution(context.Context) ([]analytics.SharePoint, error)
+	TagCatalog(context.Context) ([]analytics.TagCatalogPoint, error)
+	YearlyTags(context.Context) ([]analytics.YearlyTagPoint, error)
+	YearLedger(context.Context) ([]analytics.YearLedgerPoint, error)
+	ResolvedByYear(context.Context) ([]analytics.ResolvedYearPoint, error)
 }
 
 type Handler struct {
@@ -54,6 +61,76 @@ func (h *Handler) TopicMix(w http.ResponseWriter, r *http.Request) {
 	points, err := h.source.TopicMix(r.Context())
 	if err != nil {
 		h.log.Error("topic mix failed", "err", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, nonNil(points))
+}
+
+func (h *Handler) Intent(w http.ResponseWriter, r *http.Request) {
+	points, err := h.source.Intent(r.Context())
+	if err != nil {
+		h.log.Error("intent failed", "err", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, nonNil(points))
+}
+
+func (h *Handler) Tone(w http.ResponseWriter, r *http.Request) {
+	points, err := h.source.Tone(r.Context())
+	if err != nil {
+		h.log.Error("tone failed", "err", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, nonNil(points))
+}
+
+func (h *Handler) ErrorResolution(w http.ResponseWriter, r *http.Request) {
+	points, err := h.source.ErrorResolution(r.Context())
+	if err != nil {
+		h.log.Error("error resolution failed", "err", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, nonNil(points))
+}
+
+func (h *Handler) TagCatalog(w http.ResponseWriter, r *http.Request) {
+	points, err := h.source.TagCatalog(r.Context())
+	if err != nil {
+		h.log.Error("tag catalog failed", "err", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, nonNil(points))
+}
+
+func (h *Handler) YearlyTags(w http.ResponseWriter, r *http.Request) {
+	points, err := h.source.YearlyTags(r.Context())
+	if err != nil {
+		h.log.Error("yearly tags failed", "err", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, nonNil(points))
+}
+
+func (h *Handler) ResolvedByYear(w http.ResponseWriter, r *http.Request) {
+	points, err := h.source.ResolvedByYear(r.Context())
+	if err != nil {
+		h.log.Error("resolved by year failed", "err", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, nonNil(points))
+}
+
+func (h *Handler) YearLedger(w http.ResponseWriter, r *http.Request) {
+	points, err := h.source.YearLedger(r.Context())
+	if err != nil {
+		h.log.Error("year ledger failed", "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}

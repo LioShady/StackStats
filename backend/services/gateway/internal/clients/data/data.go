@@ -97,3 +97,103 @@ func (c *Client) TopicMix(ctx context.Context) ([]analytics.TopicPoint, error) {
 	}
 	return out, nil
 }
+
+func (c *Client) Intent(ctx context.Context) ([]analytics.CountPoint, error) {
+	return c.counts(c.analytics.GetIntent(ctx, &analyticsv1.GetIntentRequest{}))
+}
+
+func (c *Client) Tone(ctx context.Context) ([]analytics.CountPoint, error) {
+	return c.counts(c.analytics.GetTone(ctx, &analyticsv1.GetToneRequest{}))
+}
+
+func (c *Client) counts(resp *analyticsv1.GetCountResponse, err error) ([]analytics.CountPoint, error) {
+	if err != nil {
+		return nil, err
+	}
+	out := make([]analytics.CountPoint, 0, len(resp.GetPoints()))
+	for _, point := range resp.GetPoints() {
+		out = append(out, analytics.CountPoint{Label: point.GetLabel(), Count: point.GetCount()})
+	}
+	return out, nil
+}
+
+func (c *Client) ErrorResolution(ctx context.Context) ([]analytics.SharePoint, error) {
+	resp, err := c.analytics.GetErrorResolution(ctx, &analyticsv1.GetErrorResolutionRequest{})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]analytics.SharePoint, 0, len(resp.GetPoints()))
+	for _, point := range resp.GetPoints() {
+		out = append(out, analytics.SharePoint{Label: point.GetLabel(), Percentage: point.GetPercentage()})
+	}
+	return out, nil
+}
+
+func (c *Client) TagCatalog(ctx context.Context) ([]analytics.TagCatalogPoint, error) {
+	resp, err := c.analytics.GetTagCatalog(ctx, &analyticsv1.GetTagCatalogRequest{})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]analytics.TagCatalogPoint, 0, len(resp.GetPoints()))
+	for _, point := range resp.GetPoints() {
+		out = append(out, analytics.TagCatalogPoint{
+			Tag:       point.GetTag(),
+			Questions: point.GetQuestions(),
+			Accepted:  point.GetAccepted(),
+		})
+	}
+	return out, nil
+}
+
+func (c *Client) YearlyTags(ctx context.Context) ([]analytics.YearlyTagPoint, error) {
+	resp, err := c.analytics.GetYearlyTags(ctx, &analyticsv1.GetYearlyTagsRequest{})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]analytics.YearlyTagPoint, 0, len(resp.GetPoints()))
+	for _, point := range resp.GetPoints() {
+		out = append(out, analytics.YearlyTagPoint{
+			Period:    point.GetPeriod(),
+			Rank:      point.GetRank(),
+			Tag:       point.GetTag(),
+			Questions: point.GetQuestions(),
+			Accepted:  point.GetAccepted(),
+		})
+	}
+	return out, nil
+}
+
+func (c *Client) ResolvedByYear(ctx context.Context) ([]analytics.ResolvedYearPoint, error) {
+	resp, err := c.analytics.GetResolvedByYear(ctx, &analyticsv1.GetResolvedByYearRequest{})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]analytics.ResolvedYearPoint, 0, len(resp.GetPoints()))
+	for _, point := range resp.GetPoints() {
+		out = append(out, analytics.ResolvedYearPoint{
+			Period:     point.GetPeriod(),
+			Questions:  point.GetQuestions(),
+			Percentage: point.GetPercentage(),
+		})
+	}
+	return out, nil
+}
+
+func (c *Client) YearLedger(ctx context.Context) ([]analytics.YearLedgerPoint, error) {
+	resp, err := c.analytics.GetYearLedger(ctx, &analyticsv1.GetYearLedgerRequest{})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]analytics.YearLedgerPoint, 0, len(resp.GetPoints()))
+	for _, point := range resp.GetPoints() {
+		out = append(out, analytics.YearLedgerPoint{
+			Period:           point.GetPeriod(),
+			Authors:          point.GetAuthors(),
+			Mentions:         point.GetMentions(),
+			Tags:             point.GetTags(),
+			LeadingTag:       point.GetLeadingTag(),
+			LeadingQuestions: point.GetLeadingQuestions(),
+		})
+	}
+	return out, nil
+}
