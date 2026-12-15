@@ -1,0 +1,127 @@
+services:
+  mongo:
+    image: mongo:7
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand({ping:1}).ok && rs.status().ok ? 0 : 1)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+
+  mongo-init:
+    image: mongo:7
+    depends_on:
+      - mongo
+    restart: "no"
+    entrypoint:
+      - bash
+      - -c
+      - |
+        until mongosh --host mongo:27017 --quiet --eval "db.adminCommand({ping:1})" >/dev/null 2>&1; do
+          sleep 1
+        done
+        mongosh --host mongo:27017 --quiet --eval 'try { if (rs.status().ok) quit(0); } catch (e) {} rs.initiate({_id:"rs0", members:[{_id:0, host:"mongo:27017"}]})'
+
+  stats:
+    build:
+      context: ./backend
+      dockerfile: services/data/Dockerfile
+    environment:
+      DB_URI: mongodb://mongo:27017/?replicaSet=rs0
+      GRPC_ADDR: ":50052"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      - "50052:50052"
+
+  gateway:
+    build:
+      context: ./backend
+      dockerfile: services/gateway/Dockerfile
+    environment:
+      HTTP_PORT: "8080"
+      DATA_GRPC_ADDR: stats:50052
+    depends_on:
+      - stats
+    ports:
+      - "8088:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  ingest:
+    build:
+      context: ./backend
+      dockerfile: services/ingest/Dockerfile
+    environment:
+      DUMP_PATH: /data/Posts.xml
+      DUMP_ID: posts
+      STATS_GRPC_ADDR: stats:50052
+      SAMPLE_SIZE: ${SAMPLE_SIZE:-20000}
+      BODY_MAX_RUNES: ${BODY_MAX_RUNES:-1500}
+      RABBIT_URL: ${RABBIT_URL:-}
+    volumes:
+      - type: bind
+        source: E:/stackoverflow.com/Posts.xml
+        target: /data/Posts.xml
+        read_only: true
+    depends_on:
+      - stats
+    restart: on-failure
+
+  rabbitmq:
+    image: rabbitmq:3-alpine
+    profiles: ["semantic"]
+    ports:
+      - "5672:5672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  ollama:
+    image: ollama/ollama
+    profiles: ["semantic"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+
+  enricher:
+    profiles: ["semantic"]
+    build:
+      context: ./backend
+      dockerfile: services/enricher/Dockerfile
+    environment:
+      RABBIT_URL: amqp://guest:guest@rabbitmq:5672/
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2}
+      STATS_GRPC_ADDR: stats:50052
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      stats:
+        condition: service_started
+    restart: on-failure
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    depends_on:
+      - gateway
+    ports:
+      - "5173:80"
+
+volumes:
+  mongo-data:
+  ollama:
