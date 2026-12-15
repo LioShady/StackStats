@@ -1,0 +1,143 @@
+syntax = "proto3";
+
+package analytics.v1;
+
+option go_package = "StackStats/gen/go/proto/analytics/v1;analyticsv1";
+
+// Chart reads for the dashboard. Responses are empty until ingest fills aggregates.
+service AnalyticsService {
+  rpc GetActivity(GetActivityRequest) returns (GetActivityResponse);
+  rpc GetTechnologyPopularity(GetTechnologyPopularityRequest) returns (GetTechnologyPopularityResponse);
+  rpc GetResolvedQuestions(GetResolvedQuestionsRequest) returns (GetResolvedQuestionsResponse);
+  rpc GetTopicMix(GetTopicMixRequest) returns (GetTopicMixResponse);
+  rpc GetIntent(GetIntentRequest) returns (GetCountResponse);
+  rpc GetTone(GetToneRequest) returns (GetCountResponse);
+  rpc GetErrorResolution(GetErrorResolutionRequest) returns (GetErrorResolutionResponse);
+  rpc GetTagCatalog(GetTagCatalogRequest) returns (GetTagCatalogResponse);
+  rpc GetYearlyTags(GetYearlyTagsRequest) returns (GetYearlyTagsResponse);
+  rpc GetYearLedger(GetYearLedgerRequest) returns (GetYearLedgerResponse);
+  rpc GetResolvedByYear(GetResolvedByYearRequest) returns (GetResolvedByYearResponse);
+}
+
+message GetActivityRequest {}
+
+message ActivityPoint {
+  string period = 1;
+  int64 users = 2;
+}
+
+message GetActivityResponse {
+  repeated ActivityPoint points = 1;
+}
+
+message GetTechnologyPopularityRequest {}
+
+message TechnologyPopularityPoint {
+  string period = 1;
+  string technology = 2;
+  int64 count = 3;
+}
+
+message GetTechnologyPopularityResponse {
+  repeated TechnologyPopularityPoint points = 1;
+}
+
+message GetResolvedQuestionsRequest {}
+
+message ResolvedQuestionPoint {
+  string technology = 1;
+  double percentage = 2;
+}
+
+message GetResolvedQuestionsResponse {
+  repeated ResolvedQuestionPoint points = 1;
+}
+
+message GetTopicMixRequest {}
+
+message TopicMixPoint {
+  string topic = 1;
+  string tag = 2;
+  int64 count = 3;
+}
+
+message GetTopicMixResponse {
+  repeated TopicMixPoint points = 1;
+}
+
+message GetIntentRequest {}
+
+message GetToneRequest {}
+
+message CountPoint {
+  string label = 1;
+  int64 count = 2;
+}
+
+message GetCountResponse {
+  repeated CountPoint points = 1;
+}
+
+message GetErrorResolutionRequest {}
+
+message ErrorResolutionPoint {
+  string label = 1;
+  double percentage = 2;
+}
+
+message GetErrorResolutionResponse {
+  repeated ErrorResolutionPoint points = 1;
+}
+
+message GetTagCatalogRequest {}
+
+message TagCatalogPoint {
+  string tag = 1;
+  int64 questions = 2;
+  double accepted = 3;
+}
+
+message GetTagCatalogResponse {
+  repeated TagCatalogPoint points = 1;
+}
+
+message GetYearlyTagsRequest {}
+
+message YearlyTagPoint {
+  string period = 1;
+  int32 rank = 2;
+  string tag = 3;
+  int64 questions = 4;
+  double accepted = 5;
+}
+
+message GetYearlyTagsResponse {
+  repeated YearlyTagPoint points = 1;
+}
+
+message GetYearLedgerRequest {}
+
+message YearLedgerPoint {
+  string period = 1;
+  int64 authors = 2;
+  int64 mentions = 3;
+  int64 tags = 4;
+  string leading_tag = 5;
+  int64 leading_questions = 6;
+}
+
+message GetYearLedgerResponse {
+  repeated YearLedgerPoint points = 1;
+}
+
+message GetResolvedByYearRequest {}
+
+message ResolvedByYearPoint {
+  string period = 1;
+  int64 questions = 2;
+  double percentage = 3;
+}
+
+message GetResolvedByYearResponse {
+  repeated ResolvedByYearPoint points = 1;
+}

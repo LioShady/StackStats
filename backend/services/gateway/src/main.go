@@ -55,6 +55,13 @@ func main() {
 	mux.HandleFunc("GET /api/analytics/technology-popularity", h.TechnologyPopularity)
 	mux.HandleFunc("GET /api/analytics/resolved-questions", h.ResolvedQuestions)
 	mux.HandleFunc("GET /api/analytics/topic-mix", h.TopicMix)
+	mux.HandleFunc("GET /api/analytics/intent", h.Intent)
+	mux.HandleFunc("GET /api/analytics/tone", h.Tone)
+	mux.HandleFunc("GET /api/analytics/error-resolution", h.ErrorResolution)
+	mux.HandleFunc("GET /api/analytics/tag-catalog", h.TagCatalog)
+	mux.HandleFunc("GET /api/analytics/yearly-tags", h.YearlyTags)
+	mux.HandleFunc("GET /api/analytics/year-ledger", h.YearLedger)
+	mux.HandleFunc("GET /api/analytics/resolved-by-year", h.ResolvedByYear)
 
 	// Настраиваем HTTP-сервер
 	srv := &http.Server{

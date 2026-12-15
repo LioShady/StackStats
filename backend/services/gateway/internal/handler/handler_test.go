@@ -32,6 +32,34 @@ func (s stubSource) TopicMix(context.Context) ([]analytics.TopicPoint, error) {
 	return nil, nil
 }
 
+func (s stubSource) Intent(context.Context) ([]analytics.CountPoint, error) {
+	return nil, nil
+}
+
+func (s stubSource) Tone(context.Context) ([]analytics.CountPoint, error) {
+	return nil, nil
+}
+
+func (s stubSource) ErrorResolution(context.Context) ([]analytics.SharePoint, error) {
+	return nil, nil
+}
+
+func (s stubSource) TagCatalog(context.Context) ([]analytics.TagCatalogPoint, error) {
+	return nil, nil
+}
+
+func (s stubSource) YearlyTags(context.Context) ([]analytics.YearlyTagPoint, error) {
+	return nil, nil
+}
+
+func (s stubSource) YearLedger(context.Context) ([]analytics.YearLedgerPoint, error) {
+	return nil, nil
+}
+
+func (s stubSource) ResolvedByYear(context.Context) ([]analytics.ResolvedYearPoint, error) {
+	return nil, nil
+}
+
 func TestAnalyticsRoutesReturnEmptyArrays(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	h := New(log, stubSource{})
@@ -43,6 +71,13 @@ func TestAnalyticsRoutesReturnEmptyArrays(t *testing.T) {
 		{"/api/analytics/technology-popularity", h.TechnologyPopularity},
 		{"/api/analytics/resolved-questions", h.ResolvedQuestions},
 		{"/api/analytics/topic-mix", h.TopicMix},
+		{"/api/analytics/intent", h.Intent},
+		{"/api/analytics/tone", h.Tone},
+		{"/api/analytics/error-resolution", h.ErrorResolution},
+		{"/api/analytics/tag-catalog", h.TagCatalog},
+		{"/api/analytics/yearly-tags", h.YearlyTags},
+		{"/api/analytics/year-ledger", h.YearLedger},
+		{"/api/analytics/resolved-by-year", h.ResolvedByYear},
 	}
 
 	for _, route := range routes {
