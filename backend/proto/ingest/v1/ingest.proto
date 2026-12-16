@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package ingest.v1;
+
+option go_package = "StackStats/gen/go/proto/ingest/v1;ingestv1";
+
+// IngestService receives attribute batches from the dump reader.
+// Bodies stay on the reader. A repeated batch id is a successful no-op.
+service IngestService {
+  rpc GetCheckpoint(GetCheckpointRequest) returns (GetCheckpointResponse);
+  rpc Ingest(stream IngestBatch) returns (stream IngestAck);
+}
+
+message GetCheckpointRequest {
+  string file = 1;
+}
+
+message GetCheckpointResponse {
+  int64 offset = 1;
+}
+
+message Question {
+  int64 id = 1;
+  int32 year = 2;
+  int64 owner_user_id = 3;
+  bool accepted = 4;
+  repeated string tags = 5;
+}
+
+message IngestBatch {
+  string file = 1;
+  int64 start_offset = 2;
+  int64 end_offset = 3;
+  repeated Question questions = 4;
+}
+
+message IngestAck {
+  int64 end_offset = 1;
+}

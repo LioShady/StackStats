@@ -6,17 +6,19 @@ import (
 )
 
 type Config struct {
-	DBURI string
+	DBURI    string
+	GRPCAddr string
 }
 
 func New() (*Config, error) {
-	DBURI, err := getEnv("DB_URI")
+	dbURI, err := getEnv("DB_URI")
 	if err != nil {
 		return nil, err
 	}
 
 	return &Config{
-		DBURI: DBURI,
+		DBURI:    dbURI,
+		GRPCAddr: getEnvDefault("GRPC_ADDR", ":50052"),
 	}, nil
 }
 
@@ -25,4 +27,11 @@ func getEnv(key string) (string, error) {
 		return value, nil
 	}
 	return "", fmt.Errorf("%s is required", key)
+}
+
+func getEnvDefault(key, fallback string) string {
+	if value, ok := os.LookupEnv(key); ok && value != "" {
+		return value
+	}
+	return fallback
 }

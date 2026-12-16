@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package question.v1;
 
-option go_package = "StackStats/gen/go/question/v1;questionv1";
+option go_package = "StackStats/gen/go/proto/question/v1;questionv1";
 
 message Question {
   string title = 1;
