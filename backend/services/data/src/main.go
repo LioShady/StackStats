@@ -4,6 +4,8 @@ import (
 	"context"
 	"net"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/grpc-ecosystem/go-grpc-middleware/v2/interceptors/logging"
@@ -13,7 +15,10 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"
 
+	analyticsv1 "StackStats/gen/go/proto/analytics/v1"
+	ingestv1 "StackStats/gen/go/proto/ingest/v1"
 	questionv1 "StackStats/gen/go/proto/question/v1"
+	semanticv1 "StackStats/gen/go/proto/semantic/v1"
 	"StackStats/pkg/logger"
 	"StackStats/services/data/internal/config"
 	"StackStats/services/data/internal/handler"
@@ -36,44 +41,66 @@ func main() {
 		os.Exit(1)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	mongoURI := cfg.DBURI
-	client, err := mongo.Connect(ctx, options.Client().ApplyURI(mongoURI))
+	connectCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	client, err := mongo.Connect(connectCtx, options.Client().ApplyURI(cfg.DBURI).SetServerSelectionTimeout(20*time.Second))
 	if err != nil {
+		cancel()
 		logg.Error("mongo connect", "err", err)
 		os.Exit(1)
 	}
+	if err = client.Ping(connectCtx, nil); err != nil {
+		cancel()
+		logg.Error("mongo ping", "err", err)
+		os.Exit(1)
+	}
+	cancel()
 	defer client.Disconnect(context.Background())
 
-	coll := client.Database("stack").Collection("questions")
-	repo := repository.NewQuestionRepo(coll, logg)
-	h := handler.NewQuestionHandler(repo)
-
-	lis, err := net.Listen("tcp", ":50052")
+	db := client.Database("stack")
+	repo := repository.NewQuestionRepo(db.Collection("questions"), logg)
+	questions := handler.NewQuestionHandler(repo)
+	statsRepo := repository.NewStats(db)
+	indexCtx, indexCancel := context.WithTimeout(context.Background(), 30*time.Second)
+	err = statsRepo.EnsureIndexes(indexCtx)
+	indexCancel()
 	if err != nil {
-		logg.Error("listen: %v", err)
-		os.Exit(0)
+		logg.Error("indexes failed", "err", err)
+		os.Exit(1)
 	}
+	analytics := handler.NewAnalyticsHandler(statsRepo)
+	ingest := handler.NewIngestHandler(statsRepo)
+	semantic := handler.NewSemanticHandler(statsRepo)
 
-	loggingOpts := []logging.Option{
-		logging.WithLogOnEvents(
-			logging.PayloadReceived, logging.PayloadSent,
-		),
+	lis, err := net.Listen("tcp", cfg.GRPCAddr)
+	if err != nil {
+		logg.Error("listen failed", "err", err)
+		os.Exit(1)
 	}
 
 	srv := grpc.NewServer(
+		grpc.MaxRecvMsgSize(64<<20),
+		grpc.MaxSendMsgSize(64<<20),
 		grpc.ChainUnaryInterceptor(
-			logging.UnaryServerInterceptor(logger.InterceptorLogger(logg), loggingOpts...),
+			logging.UnaryServerInterceptor(logger.InterceptorLogger(logg)),
 		),
 	)
-
-	questionv1.RegisterQuestionServiceServer(srv, h)
+	questionv1.RegisterQuestionServiceServer(srv, questions)
+	analyticsv1.RegisterAnalyticsServiceServer(srv, analytics)
+	ingestv1.RegisterIngestServiceServer(srv, ingest)
+	semanticv1.RegisterSemanticServiceServer(srv, semantic)
 	reflection.Register(srv)
 
-	logg.Info("[data] gRPC listening", "addr", ":50052")
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	go func() {
+		<-ctx.Done()
+		logg.Info("shutting down")
+		srv.GracefulStop()
+	}()
+
+	logg.Info("stats listening", "addr", cfg.GRPCAddr)
 	if err := srv.Serve(lis); err != nil {
-		logg.Error("serve: %v", err)
+		logg.Error("serve failed", "err", err)
+		os.Exit(1)
 	}
 }
