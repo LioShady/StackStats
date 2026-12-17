@@ -3,6 +3,7 @@ module StackStats
 go 1.27.0
 
 require (
+	github.com/rabbitmq/amqp091-go v1.10.0
 	github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.4
 	github.com/joho/godotenv v1.5.1
 	go.mongodb.org/mongo-driver v1.17.10
