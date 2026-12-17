@@ -1,10 +1,19 @@
+import {Fragment, useState} from 'react'
 import type {AnalyticsSection} from '../../shared/types/analytics'
 import {useAnalytics} from './useAnalytics'
 
-const sections: Array<{ id: AnalyticsSection; label: string }> = [
-    {id: 'activity', label: 'Users activity'},
+const sections: Array<{ id: AnalyticsSection; label: string; group?: string }> = [
+    {id: 'activity', label: 'Question authors'},
     {id: 'technologyPopularity', label: 'Technology popularity'},
     {id: 'resolvedQuestions', label: 'Resolved questions'},
+    {id: 'topicMix', label: 'Inferred topics'},
+    {id: 'intent', label: 'Question intent'},
+    {id: 'tone', label: 'Wording'},
+    {id: 'errorResolution', label: 'Errors and answers'},
+    {id: 'tagCatalog', label: 'Tag catalog', group: 'Tables'},
+    {id: 'yearlyTags', label: 'Tags by year', group: 'Tables'},
+    {id: 'yearLedger', label: 'Year ledger', group: 'Tables'},
+    {id: 'resolvedByYear', label: 'Resolved by year', group: 'Tables'},
 ]
 
 const seriesColors = ['#5b6cf9', '#13a88a', '#f59e43', '#e56888', '#8b5cf6', '#20a6c7']
@@ -13,6 +22,12 @@ const compactNumber = new Intl.NumberFormat('ru-RU', {
     notation: 'compact',
     maximumFractionDigits: 1,
 })
+
+const wholeNumber = new Intl.NumberFormat('ru-RU')
+
+function percent(value: number) {
+    return `${value.toLocaleString('ru-RU', {maximumFractionDigits: 1})}%`
+}
 
 interface Series {
     name: string
@@ -24,11 +39,14 @@ function LineChart({
                        periods,
                        series,
                        showArea = false,
+                       yearChange = false,
                    }: {
     periods: string[]
     series: Series[]
     showArea?: boolean
+    yearChange?: boolean
 }) {
+    const [hover, setHover] = useState<number | null>(null)
     const width = 820
     const height = 340
     const margin = {top: 24, right: 24, bottom: 44, left: 68}
@@ -50,8 +68,20 @@ function LineChart({
         return <div className="empty-chart">Insufficient data to generate a chart</div>
     }
 
+    const hovered = yearChange && hover !== null ? series[0] : null
+    const hoveredValue = hovered?.values[hover ?? 0]
+    const previousValue = hover !== null && hover > 0 ? hovered?.values[hover - 1] : undefined
+    const change = hoveredValue !== undefined && previousValue
+        ? ((hoveredValue - previousValue) / previousValue) * 100
+        : null
+    const hoverX = hover === null ? 0 : xFor(hover)
+    const hoverY = hoveredValue === undefined ? 0 : yFor(hoveredValue)
+    const tooltipShift = hoverX / width < 0.14 ? '0' : hoverX / width > 0.86 ? '-100%' : '-50%'
+    const tooltipAbove = hoverY > 78
+
     return (
         <div className="line-chart-wrap">
+            <div className="line-chart-plot">
             <svg
                 className="line-chart"
                 viewBox={`0 0 ${width} ${height}`}
@@ -106,21 +136,52 @@ function LineChart({
                             )}
                             <path className="chart-series-line" d={path} stroke={item.color}/>
                             {item.values.map((value, index) => (
-                                <circle
-                                    className="chart-point"
+                                <g
                                     key={`${item.name}-${periods[index]}`}
-                                    cx={xFor(index)}
-                                    cy={yFor(value)}
-                                    r="4.5"
-                                    fill={item.color}
+                                    onMouseEnter={() => yearChange && setHover(index)}
+                                    onMouseLeave={() => yearChange && setHover(null)}
                                 >
-                                    <title>{`${item.name}: ${compactNumber.format(value)} · ${periods[index]}`}</title>
-                                </circle>
+                                    {yearChange && (
+                                        <circle cx={xFor(index)} cy={yFor(value)} r="14" fill="transparent"/>
+                                    )}
+                                    <circle
+                                        className="chart-point"
+                                        cx={xFor(index)}
+                                        cy={yFor(value)}
+                                        r={yearChange && hover === index ? 6 : 4.5}
+                                        fill={item.color}
+                                    >
+                                        {yearChange ? null : (
+                                            <title>{`${item.name}: ${compactNumber.format(value)} · ${periods[index]}`}</title>
+                                        )}
+                                    </circle>
+                                </g>
                             ))}
                         </g>
                     )
                 })}
             </svg>
+            {hovered && hover !== null && hoveredValue !== undefined && (
+                <div
+                    className={`chart-tooltip ${tooltipAbove ? '' : 'is-below'}`}
+                    style={{
+                        left: `${(hoverX / width) * 100}%`,
+                        top: `${(hoverY / height) * 100}%`,
+                        transform: tooltipAbove
+                            ? `translate(${tooltipShift}, calc(-100% - 12px))`
+                            : `translate(${tooltipShift}, 12px)`,
+                    }}
+                >
+                    <div className="chart-tooltip-year">{periods[hover]}</div>
+                    <div className="chart-tooltip-value">{wholeNumber.format(hoveredValue)} authors</div>
+                    {change !== null && (
+                        <div className="chart-tooltip-change">
+                            {`${change > 0 ? '+' : ''}${change.toLocaleString('ru-RU', {maximumFractionDigits: 1})}% from ${periods[hover - 1]}`}
+                        </div>
+                    )}
+                </div>
+            )}
+            </div>
             <div className="chart-legend" role="list" aria-label="Legend">
                 {series.map((item) => (
                     <span className="legend-item" key={item.name} role="listitem">
@@ -145,9 +206,9 @@ export function AnalyticsDashboard({
     const {data, isLoading, error} = useAnalytics(activeSection)
     const chartConfig = {
         activity: {
-            title: 'Activity dynamics',
-            description: 'Number of active users by year',
-            insight: 'Changes in user activity',
+            title: 'Question authors',
+            description: 'Distinct authors of questions by year',
+            insight: 'Most authors in one year',
         },
         technologyPopularity: {
             title: 'Technology popularity',
@@ -159,6 +220,46 @@ export function AnalyticsDashboard({
             description: 'Share of resolved questions by technology',
             insight: 'Average',
         },
+        topicMix: {
+            title: 'Inferred topics',
+            description: 'Topics inferred for a sample of questions, beside the tag each question already had',
+            insight: 'Most common topic',
+        },
+        intent: {
+            title: 'Question intent',
+            description: 'Why the question was asked, on the labeled sample',
+            insight: 'Most common reason',
+        },
+        tone: {
+            title: 'Wording',
+            description: 'Tone of the question text. This describes the wording, not the person',
+            insight: 'Most common tone',
+        },
+        errorResolution: {
+            title: 'Errors and answers',
+            description: 'Share of accepted answers when the question contains a concrete error',
+            insight: 'Resolved, with an error',
+        },
+        tagCatalog: {
+            title: 'Tag catalog',
+            description: 'Forty tags with the most questions. A question that carries several tags is counted once for each of them',
+            insight: 'Most used tag',
+        },
+        yearlyTags: {
+            title: 'Tags by year',
+            description: 'The five tags with the most questions in each year',
+            insight: 'Years in the dump',
+        },
+        yearLedger: {
+            title: 'Year ledger',
+            description: 'Distinct question authors, tag mentions, and the leading tag. Mentions count every tag on a question, so they are higher than the number of questions',
+            insight: 'Leading tag in the latest year',
+        },
+        resolvedByYear: {
+            title: 'Resolved by year',
+            description: 'Share of questions with an accepted answer, by year. A question with several tags is counted once for each of them',
+            insight: 'Resolved in the latest year',
+        },
     }[activeSection]
 
     const chartContent = () => {
@@ -169,18 +270,16 @@ export function AnalyticsDashboard({
                 'users' in point,
             )
             const values = points.map((point) => point.users)
-            const first = values[0] ?? 0
-            const last = values[values.length - 1] ?? 0
-            const change = first ? ((last - first) / first) * 100 : 0
-            const peak = Math.max(...values, 0)
+            const peakIndex = values.reduce((best, value, index) => (value > values[best] ? index : best), 0)
 
             return {
                 type: 'line' as const,
-                series: [{name: 'Active users', color: seriesColors[0], values}],
+                series: [{name: 'Question authors', color: seriesColors[0], values}],
                 periods: points.map((point) => point.period),
-                primaryMetric: `${change > 0 ? '+' : ''}${change.toLocaleString('ru-RU', {maximumFractionDigits: 1})}%`,
-                secondaryMetric: `Peak: ${compactNumber.format(peak)}`,
+                primaryMetric: wholeNumber.format(values[peakIndex] ?? 0),
+                secondaryMetric: points[peakIndex] ? `In ${points[peakIndex].period}` : '',
                 showArea: true,
+                yearChange: true,
             }
         }
 
@@ -189,7 +288,7 @@ export function AnalyticsDashboard({
                 period: string
                 technology: string
                 count: number
-            } => 'count' in point)
+            } => 'period' in point && 'count' in point)
             const periods = [...new Set(points.map((point) => point.period))].sort()
             const technologies = [...new Set(points.map((point) => point.technology))]
             const series = technologies.map((technology, index) => ({
@@ -209,6 +308,157 @@ export function AnalyticsDashboard({
                 primaryMetric: leader?.name ?? '—',
                 secondaryMetric: periods.length ? `By ${periods[latestIndex]} year` : '',
                 showArea: false,
+            }
+        }
+
+        if (activeSection === 'topicMix') {
+            const points = data
+                .filter((point): point is typeof point & { topic: string; tag: string; count: number } =>
+                    'topic' in point && 'tag' in point,
+                )
+                .sort((a, b) => b.count - a.count)
+            const leader = points[0]
+            const maxCount = leader?.count ?? 0
+
+            return {
+                type: 'topics' as const,
+                topics: points,
+                maxCount,
+                primaryMetric: leader?.topic ?? '—',
+                secondaryMetric: leader ? `beside ${leader.tag}` : 'Sample is empty',
+            }
+        }
+
+        if (activeSection === 'intent' || activeSection === 'tone') {
+            const points = data
+                .filter((point): point is typeof point & { label: string; count: number } =>
+                    'label' in point && 'count' in point,
+                )
+                .sort((a, b) => b.count - a.count)
+            const leader = points[0]
+            return {
+                type: 'topics' as const,
+                topics: points.map((point) => ({topic: point.label, tag: '', count: point.count})),
+                maxCount: leader?.count ?? 0,
+                primaryMetric: leader?.label ?? '—',
+                secondaryMetric: leader ? `${leader.count.toLocaleString('ru-RU')} questions` : 'Sample is empty',
+            }
+        }
+
+        if (activeSection === 'tagCatalog') {
+            const points = data.filter((point): point is typeof point & {
+                tag: string
+                questions: number
+                accepted: number
+            } => 'tag' in point && 'questions' in point && 'accepted' in point && !('period' in point))
+            const leader = points[0]
+            return {
+                type: 'table' as const,
+                headers: ['', 'Tag', 'Questions', 'Accepted'],
+                align: ['right', 'left', 'right', 'right'] as const,
+                rows: points.map((point, index) => [
+                    String(index + 1).padStart(2, '0'),
+                    point.tag,
+                    wholeNumber.format(point.questions),
+                    percent(point.accepted),
+                ]),
+                primaryMetric: leader?.tag ?? '—',
+                secondaryMetric: leader ? `${wholeNumber.format(leader.questions)} questions` : 'No tags yet',
+            }
+        }
+
+        if (activeSection === 'yearlyTags') {
+            const points = data.filter((point): point is typeof point & {
+                period: string
+                rank: number
+                tag: string
+                questions: number
+                accepted: number
+            } => 'period' in point && 'rank' in point && 'tag' in point)
+            const years = new Set(points.map((point) => point.period))
+            let previous = ''
+            return {
+                type: 'table' as const,
+                headers: ['Year', 'Rank', 'Tag', 'Questions', 'Accepted'],
+                align: ['left', 'right', 'left', 'right', 'right'] as const,
+                rows: points.map((point) => {
+                    const year = point.period === previous ? '' : point.period
+                    previous = point.period
+                    return [
+                        year,
+                        String(point.rank),
+                        point.tag,
+                        wholeNumber.format(point.questions),
+                        percent(point.accepted),
+                    ]
+                }),
+                primaryMetric: years.size ? String(years.size) : '—',
+                secondaryMetric: 'Five tags in each year',
+            }
+        }
+
+        if (activeSection === 'yearLedger') {
+            const points = data.filter((point): point is typeof point & {
+                period: string
+                authors: number
+                mentions: number
+                tags: number
+                leadingTag: string
+                leadingQuestions: number
+            } => 'mentions' in point && 'leadingTag' in point)
+            const latest = points[points.length - 1]
+            return {
+                type: 'table' as const,
+                headers: ['Year', 'Authors', 'Tag mentions', 'Distinct tags', 'Leading tag', 'Its questions'],
+                align: ['left', 'right', 'right', 'right', 'left', 'right'] as const,
+                rows: points.map((point) => [
+                    point.period,
+                    wholeNumber.format(point.authors),
+                    wholeNumber.format(point.mentions),
+                    wholeNumber.format(point.tags),
+                    point.leadingTag,
+                    wholeNumber.format(point.leadingQuestions),
+                ]),
+                primaryMetric: latest?.leadingTag || '—',
+                secondaryMetric: latest ? `In ${latest.period}` : 'No years yet',
+            }
+        }
+
+        if (activeSection === 'resolvedByYear') {
+            const points = data.filter((point): point is typeof point & {
+                period: string
+                questions: number
+                percentage: number
+            } => 'period' in point && 'questions' in point && 'percentage' in point && !('rank' in point))
+            const latest = points[points.length - 1]
+            return {
+                type: 'table' as const,
+                headers: ['Year', 'Questions', 'Resolved'],
+                align: ['left', 'right', 'right'] as const,
+                rows: points.map((point) => [
+                    point.period,
+                    wholeNumber.format(point.questions),
+                    percent(point.percentage),
+                ]),
+                primaryMetric: latest ? percent(latest.percentage) : '—',
+                secondaryMetric: latest ? `In ${latest.period}` : 'No years yet',
+            }
+        }
+
+        if (activeSection === 'errorResolution') {
+            const points = data
+                .filter((point): point is typeof point & { label: string; percentage: number } =>
+                    'label' in point && 'percentage' in point,
+                )
+                .sort((a, b) => b.percentage - a.percentage)
+            const withError = points.find((point) => point.label === 'With an error')
+            return {
+                type: 'bars' as const,
+                resolved: points.map((point) => ({technology: point.label, percentage: point.percentage})),
+                primaryMetric: withError
+                    ? `${withError.percentage.toLocaleString('ru-RU', {maximumFractionDigits: 1})}%`
+                    : '—',
+                secondaryMetric: 'Accepted answers in the sample',
             }
         }
 
@@ -235,18 +485,23 @@ export function AnalyticsDashboard({
         <div className="app-shell">
             <aside className="sidebar">
                 <nav className="navigation" aria-label="Analytics sections">
-                    {sections.map((section, index) => (
-                        <button
-                            className={`navigation-button ${activeSection === section.id ? 'is-active' : ''}`}
-                            key={section.id}
-                            type="button"
-                            aria-pressed={activeSection === section.id}
-                            onClick={() => onSectionChange(section.id)}
-                        >
-                            <span className={`nav-icon nav-icon-${index + 1}`} aria-hidden="true"/>
-                            <span>{section.label}</span>
-                        </button>
-                    ))}
+                    {sections.map((section, index) => {
+                        const showGroup = section.group && sections[index - 1]?.group !== section.group
+                        return (
+                            <Fragment key={section.id}>
+                                {showGroup ? <div className="nav-group">{section.group}</div> : null}
+                                <button
+                                    className={`navigation-button ${activeSection === section.id ? 'is-active' : ''}`}
+                                    type="button"
+                                    aria-pressed={activeSection === section.id}
+                                    onClick={() => onSectionChange(section.id)}
+                                >
+                                    <span className={`nav-icon nav-icon-${index + 1}`} aria-hidden="true"/>
+                                    <span>{section.label}</span>
+                                </button>
+                            </Fragment>
+                        )
+                    })}
                 </nav>
                 <div className="sidebar-footer">
                     2026
@@ -267,18 +522,83 @@ export function AnalyticsDashboard({
                     )}
                     {!isLoading && data && chart && (
                         <>
-                            <div className="metric-card">
-                                <div className="metric-label">{chartConfig.insight}</div>
-                                <div className="metric-value">{chart.primaryMetric}</div>
-                                <div className="metric-note">{chart.secondaryMetric}</div>
-                            </div>
+                            {activeSection !== 'yearlyTags' && (
+                                <div className="metric-card">
+                                    <div className="metric-label">{chartConfig.insight}</div>
+                                    <div className="metric-value">{chart.primaryMetric}</div>
+                                    <div className="metric-note">{chart.secondaryMetric}</div>
+                                </div>
+                            )}
 
                             <section className="chart-card" aria-labelledby="chart-title">
                                 <header className="chart-card-header">
                                     <h2 className="chart-title" id="chart-title">{chartConfig.title}</h2>
                                     <p className="chart-description">{chartConfig.description}</p>
                                 </header>
-                                {chart.type === 'bars' ? (
+                                {chart.type === 'table' ? (
+                                    chart.rows.length === 0 ? (
+                                        <div className="empty-chart">Insufficient data to generate a chart</div>
+                                    ) : (
+                                        <div className="table-wrap">
+                                            <table className="data-table">
+                                                <thead>
+                                                <tr>
+                                                    {chart.headers.map((header, index) => (
+                                                        <th className={chart.align[index] === 'right' ? 'num' : undefined} key={header || index}>
+                                                            {header}
+                                                        </th>
+                                                    ))}
+                                                </tr>
+                                                </thead>
+                                                <tbody>
+                                                {chart.rows.map((row, rowIndex) => (
+                                                    <tr key={rowIndex}>
+                                                        {row.map((cell, index) => (
+                                                            <td className={chart.align[index] === 'right' ? 'num' : undefined} key={index}>
+                                                                {cell}
+                                                            </td>
+                                                        ))}
+                                                    </tr>
+                                                ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    )
+                                ) : chart.type === 'topics' ? (
+                                    chart.topics.length === 0 ? (
+                                        <div className="empty-chart">Insufficient data to generate a chart</div>
+                                    ) : (
+                                        <div className="horizontal-chart topic-chart">
+                                            {chart.topics.map((point, index) => (
+                                                <div className="horizontal-row" key={`${point.topic}-${point.tag}`}>
+                                                    <div className="horizontal-label">
+                                                        <span className="rank-number">{String(index + 1).padStart(2, '0')}</span>
+                                                        <span>
+                                                            <span>{point.topic}</span>
+                                                            {point.tag ? <span className="topic-tag">{point.tag}</span> : null}
+                                                        </span>
+                                                    </div>
+                                                    <div
+                                                        className="horizontal-track"
+                                                        role="img"
+                                                        aria-label={`${point.topic} beside ${point.tag}: ${point.count.toLocaleString('ru-RU')}`}
+                                                    >
+                                                        <div
+                                                            className="horizontal-bar"
+                                                            style={{
+                                                                width: `${chart.maxCount ? (point.count / chart.maxCount) * 100 : 0}%`,
+                                                                backgroundColor: seriesColors[index % seriesColors.length],
+                                                            }}
+                                                        />
+                                                    </div>
+                                                    <span className="horizontal-value">
+                                                        {compactNumber.format(point.count)}
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )
+                                ) : chart.type === 'bars' ? (
                                     <div className="horizontal-chart">
                                         <div className="percentage-axis" aria-hidden="true">
                                             <span/>
@@ -312,7 +632,12 @@ export function AnalyticsDashboard({
                                         ))}
                                     </div>
                                 ) : (
-                                    <LineChart periods={chart.periods} series={chart.series} showArea={chart.showArea}/>
+                                    <LineChart
+                                        periods={chart.periods}
+                                        series={chart.series}
+                                        showArea={chart.showArea}
+                                        yearChange={'yearChange' in chart && chart.yearChange}
+                                    />
                                 )}
                             </section>
                         </>
